@@ -1,1 +1,1421 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>標本平均 X̄ の分布シミュレーター｜高校数学B 統計的な推測</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- KaTeX for crisp mathematical notation -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]});"></script>
 
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+    /* Custom range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #cbd5e1;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #0284c7;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background-color: #0369a1;
+      transform: scale(1.12);
+    }
+    /* Canvas responsive wrapper */
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 250px;
+    }
+    @media (min-width: 768px) {
+      .canvas-container {
+        height: 280px;
+      }
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Subtle pulse for active sampling */
+    @keyframes flashHighlight {
+      0% { background-color: rgba(14, 165, 233, 0.18); }
+      100% { background-color: transparent; }
+    }
+    .flash-update {
+      animation: flashHighlight 0.4s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+          $\bar{X}$
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">高校数学B・統計的な推測</span>
+            <span class="text-xs text-slate-500 hidden sm:inline">中心極限定理・大数の法則シミュレーター</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mt-0.5">
+            標本平均 $\bar{X}$ の分布と正規近似
+          </h1>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg self-start sm:self-auto">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span>標本の大きさ $n$ を大きくすると $N\left(m, \frac{\sigma^2}{n}\right)$ に近づきます</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Grid: Controls (Left) + Visualizations (Right) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Control Panel (4 cols on lg) -->
+      <section class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+        <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
+          <h2 class="font-bold text-slate-800 flex items-center gap-2 text-base">
+            <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+            </svg>
+            条件・パラメータ設定
+          </h2>
+          <button id="btn-default-reset" type="button" class="text-xs text-slate-500 hover:text-sky-600 underline transition">
+            初期値に戻す
+          </button>
+        </div>
+
+        <!-- 1. Population Distribution Selector -->
+        <div class="space-y-1.5">
+          <label for="dist-select" class="block text-sm font-semibold text-slate-700">
+            1. 母集団の分布の形状
+          </label>
+          <select id="dist-select" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 transition">
+            <option value="uniform">一様分布（平らな分布・サイコロ型）</option>
+            <option value="exponential">指数分布（右に長く裾を引く偏った分布）</option>
+            <option value="bimodal">二峰性分布（U字型・両端に山がある分布）</option>
+            <option value="bernoulli">2値分布（コイン投げ・0か1の離散分布）</option>
+            <option value="normal">正規分布（釣り鐘型・もともと正規分布）</option>
+            <option value="cauchy">⚠️ コーシー分布（中心極限定理の例外・母平均/母分散なし）</option>
+          </select>
+          <p id="dist-desc" class="text-xs text-slate-500 leading-relaxed">
+            どの値も同じ確率で出現する平らな分布です。正規分布とは全く異なる形ですが、標本平均は正規分布に近づきます。
+          </p>
+        </div>
+
+        <!-- 2. Population Mean (m) / Median (x0) -->
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center justify-between">
+            <label id="label-mean" for="input-mean" class="text-sm font-semibold text-slate-700">
+              2. 母平均 $m$
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input id="input-mean" type="number" step="0.5" min="-50" max="50" value="10"
+                class="w-20 rounded-lg border border-slate-300 px-2.5 py-1 text-right text-sm font-bold text-sky-700 focus:border-sky-500 focus:outline-none" />
+            </div>
+          </div>
+          <input id="slider-mean" type="range" min="-20" max="40" step="0.5" value="10" class="w-full" />
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>-20</span>
+            <span>10</span>
+            <span>40</span>
+          </div>
+        </div>
+
+        <!-- 3. Population Variance (sigma^2) -->
+        <div id="variance-control-group" class="space-y-2 pt-1 transition-opacity">
+          <div class="flex items-center justify-between">
+            <label for="input-var" class="text-sm font-semibold text-slate-700">
+              3. 母分散 $\sigma^2$
+            </label>
+            <div id="var-standard-controls" class="flex items-center gap-2">
+              <span class="text-xs text-slate-500">(母標準偏差 $\sigma = $<span id="display-sigma" class="font-semibold text-slate-700">3.00</span>)</span>
+              <input id="input-var" type="number" step="0.5" min="0.5" max="100" value="9"
+                class="w-20 rounded-lg border border-slate-300 px-2.5 py-1 text-right text-sm font-bold text-sky-700 focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div id="var-cauchy-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+              <span>定義なし（$\infty$ に発散）</span>
+            </div>
+          </div>
+          <input id="slider-var" type="range" min="1" max="36" step="0.5" value="9" class="w-full" />
+          <div id="var-range-labels" class="flex justify-between text-[11px] text-slate-400">
+            <span>1</span>
+            <span>16 ($\sigma=4$)</span>
+            <span>36 ($\sigma=6$)</span>
+          </div>
+          <p id="var-cauchy-note" class="hidden text-[11px] text-rose-600 leading-snug">
+            ※ コーシー分布（尺度母数 $\gamma=1$）は裾が重すぎるため、母平均・母分散が有限値として定まりません。
+          </p>
+        </div>
+
+        <!-- 4. Sample Size (n) -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between">
+            <label for="input-n" class="text-sm font-semibold text-slate-700">
+              4. 標本の大きさ $n$
+            </label>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-slate-500">$n =$</span>
+              <input id="input-n" type="number" step="1" min="1" max="200" value="5"
+                class="w-20 rounded-lg border border-amber-400 bg-amber-50/50 px-2.5 py-1 text-right text-sm font-bold text-amber-800 focus:border-amber-500 focus:outline-none" />
+            </div>
+          </div>
+          <input id="slider-n" type="range" min="1" max="100" step="1" value="5" class="w-full" />
+          <!-- Preset buttons for n -->
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <span class="text-xs text-slate-500 self-center mr-1">プリセット:</span>
+            <button type="button" data-n="1" class="n-preset-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition">n=1</button>
+            <button type="button" data-n="2" class="n-preset-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition">n=2</button>
+            <button type="button" data-n="5" class="n-preset-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-sky-500 bg-sky-600 text-white transition">n=5</button>
+            <button type="button" data-n="10" class="n-preset-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition">n=10</button>
+            <button type="button" data-n="30" class="n-preset-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition">n=30</button>
+            <button type="button" data-n="50" class="n-preset-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition">n=50</button>
+          </div>
+        </div>
+
+        <!-- 5. Sampling Actions -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-slate-700">5. 標本抽出シミュレーション</span>
+            <span class="text-xs font-medium text-slate-500">累計: <strong id="trial-count-badge" class="text-sky-700">0</strong> 回</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-draw-1" type="button"
+              class="py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-semibold text-sm transition active:scale-[0.98] flex items-center justify-center gap-1.5">
+              <span>+ 1回抽出</span>
+            </button>
+            <button id="btn-draw-100" type="button"
+              class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-1.5">
+              <span>+ 100回抽出</span>
+            </button>
+            <button id="btn-draw-1000" type="button"
+              class="py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-1.5">
+              <span>+ 1,000回抽出</span>
+            </button>
+            <button id="btn-draw-10000" type="button"
+              class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-1.5">
+              <span>+ 10,000回抽出</span>
+            </button>
+          </div>
+          <button id="btn-clear-samples" type="button"
+            class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs transition flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+            </svg>
+            抽出データをリセット
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Charts & Live Statistics (8 cols on lg) -->
+      <div class="lg:col-span-8 space-y-6">
+
+        <!-- Cauchy Exception Educational Warning Banner -->
+        <div id="cauchy-alert-banner" class="hidden rounded-2xl bg-rose-50 border border-rose-200 p-4 shadow-sm flex items-start gap-3">
+          <div class="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-bold text-base shrink-0 mt-0.5">
+            !
+          </div>
+          <div class="space-y-1 text-xs sm:text-sm text-rose-950">
+            <p class="font-bold text-rose-800">
+              ⚠️ コーシー分布は裾が非常に重く、母平均や母分散が定義できない（無限大に発散する）ため、中心極限定理が成り立ちません。
+            </p>
+            <p class="text-rose-900 leading-relaxed text-xs">
+              標本の大きさ $n$ をどれだけ大きくしても正規分布には近づかず、標本平均 $\bar{X}$ は<strong>元のコーシー分布とまったく同じ形のまま</strong>、極端な外れ値が飛び出し続けます。下の実測値（平均・標準偏差）が $n$ を増やしても安定せず暴れる様子も観察してみましょう。
+            </p>
+          </div>
+        </div>
+
+        <!-- Charts Card -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+          <!-- Toolbar above charts -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="font-bold text-slate-800 text-base">分布の視覚化比較</h2>
+              <p id="chart-subtitle" class="text-xs text-slate-500">横軸（値のスケール）を揃えて比較することで、ばらつきの縮小が直感的にわかります</p>
+            </div>
+            <!-- Axis Scale Mode Toggle -->
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 self-start sm:self-auto" role="group">
+              <button id="btn-scale-sync" type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-sky-700 shadow-sm transition">
+                横軸スケールを揃える（推奨）
+              </button>
+              <button id="btn-scale-auto" type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                標本平均を拡大表示
+              </button>
+            </div>
+          </div>
+
+          <!-- Chart 1: Population Distribution -->
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-sm bg-slate-400 inline-block"></span>
+                <h3 id="chart1-title" class="text-sm font-bold text-slate-800">
+                  【母集団の分布】 確率変数 $X$ （母平均 $m = $<span id="chart1-m">10</span>，母分散 $\sigma^2 = $<span id="chart1-v">9</span>）
+                </h3>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-slate-600">
+                <span class="flex items-center gap-1">
+                  <span class="w-3 h-0.5 bg-rose-500 inline-block border-t-2 border-dashed border-rose-500"></span>
+                  <span id="chart1-center-legend">母平均 $m$</span>
+                </span>
+              </div>
+            </div>
+            <div class="canvas-container bg-slate-50/70 rounded-xl border border-slate-200/80 p-2">
+              <canvas id="canvas-population"></canvas>
+            </div>
+          </div>
+
+          <!-- Latest single draw preview strip (shown when user draws 1 sample) -->
+          <div id="single-sample-box" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="font-bold">直近の1回抽出（大きさ $n=$<span id="last-sample-n">5</span>）：</span>
+              <span id="last-sample-values" class="font-mono text-amber-800"></span>
+            </div>
+            <div class="font-bold text-sm text-amber-950 shrink-0">
+              標本平均 $\bar{X} = $ <span id="last-sample-mean" class="underline decoration-amber-500 decoration-2"></span>
+            </div>
+          </div>
+
+          <!-- Chart 2: Sample Mean Distribution -->
+          <div class="space-y-2 pt-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-sm bg-sky-500 inline-block"></span>
+                <h3 class="text-sm font-bold text-slate-800">
+                  【標本平均 $\bar{X}$ の分布】 大きさ $n = $<span id="chart2-n" class="text-amber-700">5</span> の標本平均のヒストグラム
+                </h3>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                <span class="flex items-center gap-1">
+                  <span class="w-3 h-3 rounded-sm bg-sky-500/75 inline-block"></span>
+                  実測ヒストグラム
+                </span>
+                <span id="legend-normal-curve" class="flex items-center gap-1">
+                  <span class="w-4 h-0.5 bg-orange-500 inline-block"></span>
+                  理論曲線 $N\left(m, \frac{\sigma^2}{n}\right)$
+                </span>
+                <span id="legend-cauchy-curve" class="hidden items-center gap-1 text-rose-700 font-semibold">
+                  <span class="w-4 h-0.5 bg-rose-600 inline-block"></span>
+                  コーシー分布の理論曲線（$n$ に無関係に不変）
+                </span>
+                <span id="legend-cauchy-ref-normal" class="hidden items-center gap-1 text-slate-500">
+                  <span class="w-4 h-0.5 border-t-2 border-dashed border-orange-400 inline-block"></span>
+                  参考：標準正規分布型の破線
+                </span>
+              </div>
+            </div>
+            <div class="canvas-container bg-slate-50/70 rounded-xl border border-slate-200/80 p-2">
+              <canvas id="canvas-sample-mean"></canvas>
+            </div>
+            <!-- Cauchy Outlier Telemetry Bar -->
+            <div id="cauchy-outlier-bar" class="hidden rounded-xl bg-slate-100 border border-slate-200 px-3.5 py-2 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">外れ値モニター</span>
+                <span>表示範囲外（$<span id="cauchy-range-label">m ± 10</span>$ の外側）に飛び出した標本平均：</span>
+                <strong id="cauchy-outlier-pct" class="text-rose-700 font-mono">0 個 (0.0%)</strong>
+              </div>
+              <div class="font-mono text-[11px] text-slate-600">
+                実測の最小値: <strong id="cauchy-min-val" class="text-slate-900">—</strong> ／ 最大値: <strong id="cauchy-max-val" class="text-slate-900">—</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Statistics Comparison Table Card -->
+        <section id="stats-panel" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-4">
+            <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+              <svg class="w-5 h-5 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+              </svg>
+              統計量の比較（理論値 vs シミュレーション実測値）
+            </h2>
+            <span class="text-xs text-slate-500">試行回数を増やすと実測値が理論値に収束します</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase bg-slate-50/80">
+                  <th class="py-2.5 px-3 rounded-tl-lg font-semibold">指標</th>
+                  <th class="py-2.5 px-3 font-semibold">高校数学Bの公式</th>
+                  <th class="py-2.5 px-3 font-semibold text-sky-800">理論値</th>
+                  <th class="py-2.5 px-3 rounded-tr-lg font-semibold text-teal-800">実測値（抽出回数: <span id="table-trials">0</span>回）</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr>
+                  <td class="py-3 px-3 font-semibold text-slate-800">標本平均の期待値（平均）</td>
+                  <td class="py-3 px-3 text-slate-600">$E(\bar{X}) = m$</td>
+                  <td id="theo-mean" class="py-3 px-3 font-mono font-bold text-sky-700 text-base">10.000</td>
+                  <td id="emp-mean" class="py-3 px-3 font-mono font-bold text-teal-700 text-base">—</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-3 font-semibold text-slate-800">標本平均の分散</td>
+                  <td class="py-3 px-3 text-slate-600">$V(\bar{X}) = \dfrac{\sigma^2}{n}$</td>
+                  <td id="theo-var" class="py-3 px-3 font-mono font-bold text-sky-700 text-base">1.800</td>
+                  <td id="emp-var" class="py-3 px-3 font-mono font-bold text-teal-700 text-base">—</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-3 font-semibold text-slate-800">標本平均の標準偏差</td>
+                  <td class="py-3 px-3 text-slate-600">$\sigma(\bar{X}) = \dfrac{\sigma}{\sqrt{n}}$</td>
+                  <td id="theo-sd" class="py-3 px-3 font-mono font-bold text-sky-700 text-base">1.342</td>
+                  <td id="emp-sd" class="py-3 px-3 font-mono font-bold text-teal-700 text-base">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p id="cauchy-stats-footnote" class="hidden mt-3 text-xs text-rose-700 bg-rose-50/70 border border-rose-200/80 rounded-lg px-3 py-2">
+            ※ コーシー分布では理論上の平均・分散が存在しないため、実測の平均値や標準偏差は試行を増やしても一定の値に収束せず、外れ値が出るたびに大きく跳ね上がります（大数の法則も成り立ちません）。
+          </p>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- Educational Guide Section -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+      <h2 class="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
+        <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">!</span>
+        高校数学B「統計的な推測」の学習ポイント
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+          <h3 class="font-bold text-sky-800">1. 標本平均の期待値と分散</h3>
+          <p class="text-slate-600 text-xs leading-relaxed">
+            母平均 $m$、母分散 $\sigma^2$ の母集団から大きさ $n$ の無作為標本を抽出するとき、標本平均 $\bar{X}$ の期待値と分散は次のようになります。
+          </p>
+          <div class="bg-white rounded-lg p-2.5 text-center border border-slate-200/80 text-slate-800 font-medium">
+            $$E(\bar{X}) = m, \quad V(\bar{X}) = \frac{\sigma^2}{n}$$
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+          <h3 class="font-bold text-teal-800">2. $n$ を大きくするとどうなる？（大数の法則）</h3>
+          <p class="text-slate-600 text-xs leading-relaxed">
+            標準偏差 $\sigma(\bar{X}) = \frac{\sigma}{\sqrt{n}}$ は、$n$ が大きくなるほど $0$ に近づきます。つまり、上のグラフで<strong>山の幅がどんどん狭くなり、母平均 $m$ の近くに鋭く集中</strong>していきます。
+          </p>
+          <p class="text-xs text-teal-700 font-semibold pt-1">
+            → 試してみよう：$n=1$ と $n=50$ を切り替えて幅を比べてみよう！
+          </p>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+          <h3 class="font-bold text-indigo-800">3. 正規分布への近似（中心極限定理）</h3>
+          <p class="text-slate-600 text-xs leading-relaxed">
+            母集団が正規分布でなくても（一様分布や偏った指数分布、U字型でも）、<strong>標本の大きさ $n$ が大きいとき</strong>、標本平均 $\bar{X}$ は近似的に正規分布に従います。
+          </p>
+          <div class="bg-white rounded-lg p-2.5 text-center border border-slate-200/80 text-slate-800 font-medium">
+            $$\bar{X} \text{ は近似的に } N\left(m, \frac{\sigma^2}{n}\right) \text{ に従う}$$
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+    高校数学B「統計的な推測」学習用インタラクティブ教材
+  </footer>
+
+  <!-- Simulation & Visualization Script -->
+  <script>
+    /**
+     * 標本平均 X̄ の分布シミュレーター
+     * 任意の母平均 m, 母分散 σ^2 に一致するように標準化された乱数生成器を用いてサンプリングを行います。
+     */
+    (function () {
+      // --- Application State ---
+      const state = {
+        distType: 'uniform', // 'uniform' | 'exponential' | 'bimodal' | 'bernoulli' | 'normal'
+        m: 10,               // 母平均 m
+        variance: 9,         // 母分散 σ^2
+        n: 5,                // 標本の大きさ n
+        sampleMeans: [],     // 抽出された標本平均 X̄ の配列
+        lastSample: null,    // 直近1回抽出した際のデータ配列
+        syncAxis: true       // 母集団グラフと標本平均グラフのX軸スケールを揃えるか
+      };
+
+      // --- Distribution Metadata & Exact Standardized Generators ---
+      // すべての分布について、まず平均 0・分散 1 の標準化確率変数 Z を生成し、
+      // X = m + σ * Z とすることで、どんな分布形状でも厳密に母平均 m・母分散 σ^2 を満たすように設計。
+      const DISTRIBUTIONS = {
+        uniform: {
+          name: '一様分布',
+          desc: 'どの値も同じ確率で出現する平らな分布です。正規分布とは全く異なる形ですが、nを大きくすると標本平均は正規分布に近づきます。',
+          // Z ~ Uniform(-√3, √3) => E[Z]=0, V[Z]=1
+          sampleStandard: () => (Math.random() * 2 - 1) * Math.sqrt(3),
+          pdfStandard: (z) => {
+            const limit = Math.sqrt(3);
+            return (z >= -limit && z <= limit) ? 1 / (2 * limit) : 0;
+          },
+          isDiscrete: false,
+          supportZ: [-Math.sqrt(3) - 0.5, Math.sqrt(3) + 0.5]
+        },
+        exponential: {
+          name: '指数分布（右偏り）',
+          desc: '小さな値が多く、右側に長く裾を引く非対称な分布です（待ち時間など）。最初は右に偏っていますが、nが増えると左右対称の正規分布になります。',
+          // Exp(1) has mean 1, var 1 => Z = -ln(1-U) - 1 => E[Z]=0, V[Z]=1
+          sampleStandard: () => {
+            const u = Math.max(1e-12, 1 - Math.random());
+            return -Math.log(u) - 1;
+          },
+          pdfStandard: (z) => (z >= -1 ? Math.exp(-(z + 1)) : 0),
+          isDiscrete: false,
+          supportZ: [-1.5, 4.5]
+        },
+        bimodal: {
+          name: '二峰性分布（U字型）',
+          desc: '平均付近が少なく、両端に2つの山がある分布です。真逆の形をしていても、標本平均をとると中央（母平均 m）に山が集まります。',
+          // 50% N(-μ0, s0^2) + 50% N(+μ0, s0^2) with μ0^2 + s0^2 = 1. Choose μ0 = 0.88, s0 = √(1 - 0.88^2) ≈ 0.475
+          sampleStandard: () => {
+            const mu0 = 0.88;
+            const s0 = Math.sqrt(1 - mu0 * mu0);
+            const sign = Math.random() < 0.5 ? -1 : 1;
+            return sign * mu0 + s0 * randNormal();
+          },
+          pdfStandard: (z) => {
+            const mu0 = 0.88;
+            const s0 = Math.sqrt(1 - mu0 * mu0);
+            return 0.5 * normalPdf(z, -mu0, s0) + 0.5 * normalPdf(z, mu0, s0);
+          },
+          isDiscrete: false,
+          supportZ: [-2.8, 2.8]
+        },
+        bernoulli: {
+          name: '2値分布（コイン投げ型）',
+          desc: '2つの値のみをとる離散分布です（p=0.5）。nが大きくなるにつれ、二項分布の正規近似と同じ原理で滑らかな正規分布に近づきます。',
+          // P(Z = -1) = 0.5, P(Z = +1) = 0.5 => E[Z]=0, V[Z]=1
+          sampleStandard: () => (Math.random() < 0.5 ? -1 : 1),
+          discretePointsZ: [
+            { z: -1, p: 0.5 },
+            { z: 1, p: 0.5 }
+          ],
+          isDiscrete: true,
+          supportZ: [-2.2, 2.2]
+        },
+        normal: {
+          name: '正規分布',
+          desc: '母集団自体が正規分布 N(m, σ²) に従う場合です。このときは n=1 からすでに厳密に正規分布 N(m, σ²/n) に従います。',
+          sampleStandard: () => randNormal(),
+          pdfStandard: (z) => normalPdf(z, 0, 1),
+          isDiscrete: false,
+          supportZ: [-3.5, 3.5]
+        },
+        cauchy: {
+          name: 'コーシー分布',
+          desc: '裾野が非常に重い釣り鐘型の分布です（中央値 x₀=m，尺度母数 γ=1）。母平均・母分散が発散して定義できないため、nを大きくしても正規分布に近づきません。',
+          // 逆関数法: X = m + tan(π(U - 0.5)) => 標準形 (m=0, γ=1) は tan(π(U - 0.5))
+          sampleStandard: () => {
+            // U が 0 や 1 ちょうどになって Infinity になるのを防ぐ
+            const u = Math.min(1 - 1e-12, Math.max(1e-12, Math.random()));
+            return Math.tan(Math.PI * (u - 0.5));
+          },
+          pdfStandard: (z) => 1 / (Math.PI * (1 + z * z)),
+          isDiscrete: false,
+          isCauchy: true,
+          supportZ: [-10, 10]
+        }
+      };
+
+      // Box-Muller transform for standard normal N(0,1)
+      function randNormal() {
+        let u = 0, v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      // Normal PDF N(mu, sigma^2)
+      function normalPdf(x, mu, sigma) {
+        const z = (x - mu) / sigma;
+        return Math.exp(-0.5 * z * z) / (sigma * Math.sqrt(2 * Math.PI));
+      }
+
+      // Cauchy PDF C(x0, gamma)
+      function cauchyPdf(x, x0, gamma = 1) {
+        const z = (x - x0) / gamma;
+        return 1 / (Math.PI * gamma * (1 + z * z));
+      }
+
+      // Helper to get effective scale (σ for standard dists, γ=1 for Cauchy)
+      function getEffectiveScale() {
+        return state.distType === 'cauchy' ? 1 : Math.sqrt(state.variance);
+      }
+
+      // Draw `count` samples of size `state.n` and record their means
+      function runSimulation(count) {
+        const n = state.n;
+        const scale = getEffectiveScale();
+        const m = state.m;
+        const gen = DISTRIBUTIONS[state.distType].sampleStandard;
+
+        if (count === 1) {
+          const singleValues = [];
+          let sum = 0;
+          for (let i = 0; i < n; i++) {
+            const val = m + scale * gen();
+            singleValues.push(val);
+            sum += val;
+          }
+          const meanVal = sum / n;
+          state.sampleMeans.push(meanVal);
+          state.lastSample = { n, values: singleValues, mean: meanVal };
+          showLastSampleBanner();
+        } else {
+          state.lastSample = null;
+          hideLastSampleBanner();
+          for (let t = 0; t < count; t++) {
+            let sum = 0;
+            for (let i = 0; i < n; i++) {
+              sum += gen();
+            }
+            // Average of Z_i is zBar, then XBar = m + scale * zBar
+            const xBar = m + scale * (sum / n);
+            state.sampleMeans.push(xBar);
+          }
+        }
+
+        updateAllUI(true);
+      }
+
+      // --- DOM References ---
+      const dom = {
+        distSelect: document.getElementById('dist-select'),
+        distDesc: document.getElementById('dist-desc'),
+        labelMean: document.getElementById('label-mean'),
+        inputMean: document.getElementById('input-mean'),
+        sliderMean: document.getElementById('slider-mean'),
+        varianceControlGroup: document.getElementById('variance-control-group'),
+        varStandardControls: document.getElementById('var-standard-controls'),
+        varCauchyBadge: document.getElementById('var-cauchy-badge'),
+        varRangeLabels: document.getElementById('var-range-labels'),
+        varCauchyNote: document.getElementById('var-cauchy-note'),
+        inputVar: document.getElementById('input-var'),
+        sliderVar: document.getElementById('slider-var'),
+        displaySigma: document.getElementById('display-sigma'),
+        inputN: document.getElementById('input-n'),
+        sliderN: document.getElementById('slider-n'),
+        nPresetBtns: document.querySelectorAll('.n-preset-btn'),
+        btnDraw1: document.getElementById('btn-draw-1'),
+        btnDraw100: document.getElementById('btn-draw-100'),
+        btnDraw1000: document.getElementById('btn-draw-1000'),
+        btnDraw10000: document.getElementById('btn-draw-10000'),
+        btnClearSamples: document.getElementById('btn-clear-samples'),
+        btnDefaultReset: document.getElementById('btn-default-reset'),
+        trialCountBadge: document.getElementById('trial-count-badge'),
+        cauchyAlertBanner: document.getElementById('cauchy-alert-banner'),
+        chartSubtitle: document.getElementById('chart-subtitle'),
+        btnScaleSync: document.getElementById('btn-scale-sync'),
+        btnScaleAuto: document.getElementById('btn-scale-auto'),
+        chart1Title: document.getElementById('chart1-title'),
+        chart1CenterLegend: document.getElementById('chart1-center-legend'),
+        chart1M: document.getElementById('chart1-m'),
+        chart1V: document.getElementById('chart1-v'),
+        chart2N: document.getElementById('chart2-n'),
+        legendNormalCurve: document.getElementById('legend-normal-curve'),
+        legendCauchyCurve: document.getElementById('legend-cauchy-curve'),
+        legendCauchyRefNormal: document.getElementById('legend-cauchy-ref-normal'),
+        cauchyOutlierBar: document.getElementById('cauchy-outlier-bar'),
+        cauchyRangeLabel: document.getElementById('cauchy-range-label'),
+        cauchyOutlierPct: document.getElementById('cauchy-outlier-pct'),
+        cauchyMinVal: document.getElementById('cauchy-min-val'),
+        cauchyMaxVal: document.getElementById('cauchy-max-val'),
+        singleSampleBox: document.getElementById('single-sample-box'),
+        lastSampleN: document.getElementById('last-sample-n'),
+        lastSampleValues: document.getElementById('last-sample-values'),
+        lastSampleMean: document.getElementById('last-sample-mean'),
+        statsPanel: document.getElementById('stats-panel'),
+        tableTrials: document.getElementById('table-trials'),
+        theoMean: document.getElementById('theo-mean'),
+        theoVar: document.getElementById('theo-var'),
+        theoSd: document.getElementById('theo-sd'),
+        empMean: document.getElementById('emp-mean'),
+        empVar: document.getElementById('emp-var'),
+        empSd: document.getElementById('emp-sd'),
+        cauchyStatsFootnote: document.getElementById('cauchy-stats-footnote'),
+        canvasPop: document.getElementById('canvas-population'),
+        canvasSample: document.getElementById('canvas-sample-mean')
+      };
+
+      // --- Banner helpers ---
+      function showLastSampleBanner() {
+        if (!state.lastSample) return;
+        const { n, values, mean } = state.lastSample;
+        dom.lastSampleN.textContent = n;
+        const formatted = values.slice(0, 8).map(v => v.toFixed(2)).join(', ');
+        dom.lastSampleValues.textContent = values.length > 8
+          ? `[ ${formatted}, ... 他${values.length - 8}個 ]`
+          : `[ ${formatted} ]`;
+        dom.lastSampleMean.textContent = mean.toFixed(3);
+        dom.singleSampleBox.classList.remove('hidden');
+      }
+
+      function hideLastSampleBanner() {
+        dom.singleSampleBox.classList.add('hidden');
+      }
+
+      // --- Axis Range Calculation ---
+      function getPopulationXRange() {
+        if (state.distType === 'cauchy') {
+          // コーシー分布は外れ値が無限に広がるため、中央値 m ± 10 の固定レンジに保つ
+          return {
+            min: state.m - 10,
+            max: state.m + 10
+          };
+        }
+        const sigma = Math.sqrt(state.variance);
+        const dist = DISTRIBUTIONS[state.distType];
+        const minZ = Math.min(dist.supportZ[0], -3.6);
+        const maxZ = Math.max(dist.supportZ[1], 3.6);
+        return {
+          min: state.m + sigma * minZ,
+          max: state.m + sigma * maxZ
+        };
+      }
+
+      function getSampleMeanXRange() {
+        if (state.distType === 'cauchy') {
+          // コーシー分布の場合、極端な外れ値（±1000など）に引きずられてヒストグラムが潰れるのを防ぐため
+          // syncAxis 時は m ± 10、拡大表示時は中央付近 m ± 4 を固定表示する
+          const halfSpan = state.syncAxis ? 10 : 4;
+          return {
+            min: state.m - halfSpan,
+            max: state.m + halfSpan
+          };
+        }
+        if (state.syncAxis) {
+          return getPopulationXRange();
+        }
+        // Auto-zoom around m ± 4.2 * (σ / √n), also ensuring empirical outliers fit
+        const se = Math.sqrt(state.variance / state.n);
+        let minX = state.m - 4.2 * se;
+        let maxX = state.m + 4.2 * se;
+        if (state.sampleMeans.length > 0) {
+          let empMin = Infinity, empMax = -Infinity;
+          for (let i = 0; i < state.sampleMeans.length; i++) {
+            const v = state.sampleMeans[i];
+            if (v < empMin) empMin = v;
+            if (v > empMax) empMax = v;
+          }
+          minX = Math.min(minX, empMin - se * 0.5);
+          maxX = Math.max(maxX, empMax + se * 0.5);
+        }
+        return { min: minX, max: maxX };
+      }
+
+      // --- High-DPI Canvas Setup ---
+      function prepareCanvas(canvas) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(100, Math.floor(rect.width));
+        const height = Math.max(100, Math.floor(rect.height));
+        if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
+          canvas.width = width * dpr;
+          canvas.height = height * dpr;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, width, height };
+      }
+
+      // --- Nice Axis Ticks Generator ---
+      function computeTicks(min, max, targetCount = 8) {
+        const span = max - min;
+        if (span <= 0) return [min];
+        const rawStep = span / targetCount;
+        const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+        const norm = rawStep / mag;
+        let step;
+        if (norm < 1.5) step = 1 * mag;
+        else if (norm < 3) step = 2 * mag;
+        else if (norm < 7) step = 5 * mag;
+        else step = 10 * mag;
+
+        const first = Math.ceil(min / step) * step;
+        const ticks = [];
+        for (let t = first; t <= max + step * 1e-6; t += step) {
+          ticks.push(Math.abs(t) < 1e-9 ? 0 : t);
+        }
+        return { ticks, step };
+      }
+
+      function formatTickLabel(val, step) {
+        if (step >= 1) return Math.round(val).toString();
+        if (step >= 0.1) return val.toFixed(1);
+        return val.toFixed(2);
+      }
+
+      // --- Draw Axes & Grid Helper ---
+      function drawAxesAndGrid(ctx, width, height, pad, xMin, xMax, yMax, yLabel) {
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const toX = (x) => pad.left + ((x - xMin) / (xMax - xMin)) * plotW;
+        const toY = (y) => pad.top + plotH - (y / yMax) * plotH;
+
+        // Horizontal gridlines
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        const ySteps = 4;
+        for (let i = 0; i <= ySteps; i++) {
+          const yVal = (yMax / ySteps) * i;
+          const py = toY(yVal);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(width - pad.right, py);
+          ctx.stroke();
+        }
+
+        // X-axis ticks & vertical subtle grid
+        const { ticks, step } = computeTicks(xMin, xMax, width < 480 ? 5 : 9);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+
+        ticks.forEach((t) => {
+          const px = toX(t);
+          if (px >= pad.left && px <= width - pad.right) {
+            ctx.strokeStyle = '#f1f5f9';
+            ctx.beginPath();
+            ctx.moveTo(px, pad.top);
+            ctx.lineTo(px, pad.top + plotH);
+            ctx.stroke();
+
+            // Tick mark
+            ctx.strokeStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.moveTo(px, pad.top + plotH);
+            ctx.lineTo(px, pad.top + plotH + 4);
+            ctx.stroke();
+
+            ctx.fillText(formatTickLabel(t, step), px, pad.top + plotH + 6);
+          }
+        });
+
+        // Bottom X axis line
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, pad.top + plotH);
+        ctx.lineTo(width - pad.right, pad.top + plotH);
+        ctx.stroke();
+
+        // Y-axis label (rotated)
+        ctx.save();
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.translate(14, pad.top + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText(yLabel, 0, 0);
+        ctx.restore();
+
+        return { toX, toY, plotW, plotH };
+      }
+
+      // --- Render Chart 1: Population Distribution ---
+      function renderPopulationChart() {
+        const { ctx, width, height } = prepareCanvas(dom.canvasPop);
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { top: 22, right: 20, bottom: 28, left: 42 };
+        const { min: xMin, max: xMax } = getPopulationXRange();
+        const scale = getEffectiveScale();
+        const dist = DISTRIBUTIONS[state.distType];
+        const isCauchy = state.distType === 'cauchy';
+
+        if (dist.isDiscrete) {
+          // Discrete probability mass bars (e.g., Bernoulli)
+          const yMax = 0.7;
+          const { toX, toY, plotH } = drawAxesAndGrid(ctx, width, height, pad, xMin, xMax, yMax, '確率 P(X=x)');
+
+          dist.discretePointsZ.forEach((pt) => {
+            const xVal = state.m + scale * pt.z;
+            const px = toX(xVal);
+            const py = toY(pt.p);
+            const barW = Math.min(36, Math.max(14, (width - pad.left - pad.right) * 0.045));
+
+            // Bar fill
+            ctx.fillStyle = 'rgba(100, 116, 139, 0.75)';
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(px - barW / 2, py, barW, pad.top + plotH - py, [4, 4, 0, 0]);
+            ctx.fill();
+            ctx.stroke();
+
+            // Probability label above bar
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`p=${pt.p.toFixed(2)}`, px, py - 6);
+          });
+        } else {
+          // Continuous PDF curve
+          const samples = 260;
+          const pts = [];
+          let maxDensity = 0;
+          for (let i = 0; i <= samples; i++) {
+            const x = xMin + ((xMax - xMin) * i) / samples;
+            const z = (x - state.m) / scale;
+            const density = dist.pdfStandard(z) / scale;
+            pts.push({ x, density });
+            if (density > maxDensity) maxDensity = density;
+          }
+          const yMax = Math.max(0.05, maxDensity * 1.22);
+          const { toX, toY, plotH } = drawAxesAndGrid(ctx, width, height, pad, xMin, xMax, yMax, '確率密度');
+
+          // Filled area under PDF
+          ctx.beginPath();
+          ctx.moveTo(toX(pts[0].x), pad.top + plotH);
+          pts.forEach((p) => ctx.lineTo(toX(p.x), toY(p.density)));
+          ctx.lineTo(toX(pts[pts.length - 1].x), pad.top + plotH);
+          ctx.closePath();
+          ctx.fillStyle = isCauchy ? 'rgba(225, 29, 72, 0.16)' : 'rgba(100, 116, 139, 0.25)';
+          ctx.fill();
+
+          // Stroke PDF curve
+          ctx.beginPath();
+          pts.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(toX(p.x), toY(p.density));
+            else ctx.lineTo(toX(p.x), toY(p.density));
+          });
+          ctx.strokeStyle = isCauchy ? '#be123c' : '#475569';
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+
+        // Draw vertical dashed line for Population Mean m / Median x0
+        const { toX, plotH } = (() => {
+          const plotW = width - pad.left - pad.right;
+          return {
+            toX: (x) => pad.left + ((x - xMin) / (xMax - xMin)) * plotW,
+            plotH: height - pad.top - pad.bottom
+          };
+        })();
+        const mx = toX(state.m);
+        if (mx >= pad.left && mx <= width - pad.right) {
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = '#e11d48';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(mx, pad.top);
+          ctx.lineTo(mx, pad.top + plotH);
+          ctx.stroke();
+          ctx.restore();
+
+          // Label badge for m / x0
+          ctx.fillStyle = '#e11d48';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(isCauchy ? `中央値 x₀ = ${state.m}` : `m = ${state.m}`, mx, 13);
+        }
+      }
+
+      // --- Render Chart 2: Sample Mean Histogram + Theoretical Curve ---
+      function renderSampleMeanChart() {
+        const { ctx, width, height } = prepareCanvas(dom.canvasSample);
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { top: 22, right: 20, bottom: 28, left: 42 };
+        const { min: xMin, max: xMax } = getSampleMeanXRange();
+        const isCauchy = state.distType === 'cauchy';
+
+        const se = isCauchy ? 1 : Math.sqrt(state.variance / state.n);
+        const peakTheory = isCauchy
+          ? cauchyPdf(state.m, state.m, 1) // 1 / π ≈ 0.3183
+          : normalPdf(state.m, state.m, se);
+
+        // Determine bin count & histogram density if samples exist
+        // 注意: コーシー分布では表示範囲 [xMin, xMax] の外側に外れ値が飛び出すため、
+        // ヒストグラムの棒の高さは「全試行回数 count」を分母にして確率密度スケールと一致させる
+        const count = state.sampleMeans.length;
+        const numBins = state.syncAxis ? 56 : 40;
+        const binWidth = (xMax - xMin) / numBins;
+        const bins = new Array(numBins).fill(0);
+        let maxHistDensity = 0;
+
+        if (count > 0 && binWidth > 0) {
+          for (let i = 0; i < count; i++) {
+            const val = state.sampleMeans[i];
+            const idx = Math.floor((val - xMin) / binWidth);
+            if (idx >= 0 && idx < numBins) {
+              bins[idx]++;
+            }
+          }
+          for (let b = 0; b < numBins; b++) {
+            const density = bins[b] / (count * binWidth);
+            if (density > maxHistDensity) maxHistDensity = density;
+          }
+        }
+
+        const refNormalPeak = isCauchy ? normalPdf(state.m, state.m, 1.25) : 0;
+        const yMax = Math.max(peakTheory * 1.25, refNormalPeak * 1.15, maxHistDensity * 1.18, 0.1);
+        const { toX, toY, plotH } = drawAxesAndGrid(ctx, width, height, pad, xMin, xMax, yMax, '相対度数密度');
+
+        // 1. Draw Empirical Histogram Bars
+        if (count > 0) {
+          for (let b = 0; b < numBins; b++) {
+            if (bins[b] === 0) continue;
+            const density = bins[b] / (count * binWidth);
+            const bx0 = xMin + b * binWidth;
+            const bx1 = bx0 + binWidth;
+            const px0 = toX(bx0);
+            const px1 = toX(bx1);
+            const py = toY(density);
+            const barW = Math.max(1.5, px1 - px0 - 0.6);
+
+            ctx.fillStyle = isCauchy ? 'rgba(14, 165, 233, 0.62)' : 'rgba(14, 165, 233, 0.68)';
+            ctx.strokeStyle = 'rgba(2, 132, 199, 0.9)';
+            ctx.lineWidth = 0.8;
+            ctx.fillRect(px0 + 0.3, py, barW, pad.top + plotH - py);
+            if (barW > 3) {
+              ctx.strokeRect(px0 + 0.3, py, barW, pad.top + plotH - py);
+            }
+          }
+        } else {
+          // Placeholder prompt when 0 samples drawn
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '13px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('左の「抽出」ボタンを押すと標本平均 X̄ のヒストグラムが描画されます', width / 2, pad.top + plotH * 0.48);
+        }
+
+        // 2. Draw Theoretical Curve(s)
+        const curveSteps = 280;
+        if (isCauchy) {
+          // (A) 参考用の標準正規分布形状の破線（同じ半値幅・中央値で比較用）
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          for (let i = 0; i <= curveSteps; i++) {
+            const x = xMin + ((xMax - xMin) * i) / curveSteps;
+            const y = normalPdf(x, state.m, 1.25);
+            const px = toX(x);
+            const py = toY(y);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+
+          // (B) コーシー分布の厳密な理論確率密度曲線（nに依存せず常に同一）
+          ctx.beginPath();
+          for (let i = 0; i <= curveSteps; i++) {
+            const x = xMin + ((xMax - xMin) * i) / curveSteps;
+            const y = cauchyPdf(x, state.m, 1);
+            const px = toX(x);
+            const py = toY(y);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = '#e11d48'; // Crimson solid line
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        } else {
+          // Theoretical Normal Curve N(m, σ^2 / n)
+          ctx.beginPath();
+          for (let i = 0; i <= curveSteps; i++) {
+            const x = xMin + ((xMax - xMin) * i) / curveSteps;
+            const y = normalPdf(x, state.m, se);
+            const px = toX(x);
+            const py = toY(y);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = '#f97316'; // Vibrant orange
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        }
+
+        // 3. Draw vertical dashed line for m / x0
+        const mx = toX(state.m);
+        if (mx >= pad.left && mx <= width - pad.right) {
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = '#e11d48';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(mx, pad.top);
+          ctx.lineTo(mx, pad.top + plotH);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = '#e11d48';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(isCauchy ? `x₀ = ${state.m}` : `m = ${state.m}`, mx, 13);
+        }
+      }
+
+      // --- Update Statistics Table & Badges ---
+      function updateStatsDisplay(flash = false) {
+        const isCauchy = state.distType === 'cauchy';
+        const k = state.sampleMeans.length;
+        dom.trialCountBadge.textContent = k.toLocaleString();
+        dom.tableTrials.textContent = k.toLocaleString();
+
+        if (isCauchy) {
+          dom.theoMean.innerHTML = '<span class="text-rose-600 text-sm">定義なし（発散）</span>';
+          dom.theoVar.innerHTML = '<span class="text-rose-600 text-sm">定義なし（$\infty$）</span>';
+          dom.theoSd.innerHTML = '<span class="text-rose-600 text-sm">定義なし（$\infty$）</span>';
+          dom.cauchyStatsFootnote.classList.remove('hidden');
+        } else {
+          const theoM = state.m;
+          const theoV = state.variance / state.n;
+          const theoS = Math.sqrt(theoV);
+
+          dom.theoMean.textContent = theoM.toFixed(3);
+          dom.theoVar.textContent = theoV.toFixed(3);
+          dom.theoSd.textContent = theoS.toFixed(3);
+          dom.cauchyStatsFootnote.classList.add('hidden');
+        }
+
+        if (k === 0) {
+          dom.empMean.textContent = '—';
+          dom.empVar.textContent = '—';
+          dom.empSd.textContent = '—';
+        } else {
+          // Compute sample mean & sample variance of X̄
+          let sum = 0;
+          for (let i = 0; i < k; i++) sum += state.sampleMeans[i];
+          const meanOfMeans = sum / k;
+
+          if (k === 1) {
+            dom.empMean.textContent = meanOfMeans.toFixed(3);
+            dom.empVar.textContent = '— (2回以上で算出)';
+            dom.empSd.textContent = '—';
+          } else {
+            let sqDiffSum = 0;
+            for (let i = 0; i < k; i++) {
+              const d = state.sampleMeans[i] - meanOfMeans;
+              sqDiffSum += d * d;
+            }
+            const varOfMeans = sqDiffSum / (k - 1);
+            const sdOfMeans = Math.sqrt(varOfMeans);
+
+            dom.empMean.textContent = meanOfMeans.toFixed(3);
+            dom.empVar.textContent = varOfMeans.toFixed(3);
+            dom.empSd.textContent = sdOfMeans.toFixed(3);
+          }
+        }
+
+        // Update Cauchy Outlier Monitor
+        if (isCauchy) {
+          dom.cauchyOutlierBar.classList.remove('hidden');
+          const { min: xMin, max: xMax } = getSampleMeanXRange();
+          const halfSpan = state.syncAxis ? 10 : 4;
+          dom.cauchyRangeLabel.textContent = `m ± ${halfSpan}`;
+
+          if (k === 0) {
+            dom.cauchyOutlierPct.textContent = '0 個 (0.0%)';
+            dom.cauchyMinVal.textContent = '—';
+            dom.cauchyMaxVal.textContent = '—';
+          } else {
+            let outCount = 0;
+            let minV = Infinity;
+            let maxV = -Infinity;
+            for (let i = 0; i < k; i++) {
+              const v = state.sampleMeans[i];
+              if (v < xMin || v > xMax) outCount++;
+              if (v < minV) minV = v;
+              if (v > maxV) maxV = v;
+            }
+            const pct = ((outCount / k) * 100).toFixed(1);
+            dom.cauchyOutlierPct.textContent = `${outCount.toLocaleString()} 個 (${pct}%)`;
+            dom.cauchyMinVal.textContent = minV.toFixed(2);
+            dom.cauchyMaxVal.textContent = maxV.toFixed(2);
+          }
+        } else {
+          dom.cauchyOutlierBar.classList.add('hidden');
+        }
+
+        if (flash) {
+          dom.statsPanel.classList.remove('flash-update');
+          void dom.statsPanel.offsetWidth; // trigger reflow
+          dom.statsPanel.classList.add('flash-update');
+        }
+      }
+
+      // --- Re-render KaTeX in dynamically updated labels ---
+      function renderDynamicMath(elements) {
+        if (typeof renderMathInElement === 'function') {
+          elements.forEach((el) => {
+            if (el) {
+              renderMathInElement(el, {
+                delimiters: [
+                  { left: '$$', right: '$$', display: true },
+                  { left: '$', right: '$', display: false }
+                ]
+              });
+            }
+          });
+        }
+      }
+
+      // --- Sync Mode-Specific UI Labels & Controls ---
+      function syncDistributionModeUI() {
+        const isCauchy = state.distType === 'cauchy';
+
+        if (isCauchy) {
+          // Banner & Alerts
+          dom.cauchyAlertBanner.classList.remove('hidden');
+
+          // Parameter 2: Mean -> Median x0
+          dom.labelMean.innerHTML = '2. 中央値 $x_0$（平均は定義なし）';
+
+          // Parameter 3: Variance -> Disabled / Infinity
+          dom.varStandardControls.classList.add('hidden');
+          dom.varCauchyBadge.classList.remove('hidden');
+          dom.varCauchyBadge.classList.add('flex');
+          dom.sliderVar.disabled = true;
+          dom.sliderVar.classList.add('opacity-40', 'cursor-not-allowed');
+          dom.varRangeLabels.classList.add('hidden');
+          dom.varCauchyNote.classList.remove('hidden');
+
+          // Chart headers & legends
+          dom.chartSubtitle.textContent = 'コーシー分布では n を増やしても横幅が縮まず、元の分布と同じ形のまま外れ値が出続けます';
+          dom.chart1Title.innerHTML = `【母集団の分布】 コーシー分布 （中央値 $x_0 = ${state.m}$，尺度 $\\gamma = 1$，母分散：定義なし）`;
+          dom.chart1CenterLegend.innerHTML = '中央値 $x_0$';
+
+          dom.legendNormalCurve.classList.add('hidden');
+          dom.legendCauchyCurve.classList.remove('hidden');
+          dom.legendCauchyCurve.classList.add('flex');
+          dom.legendCauchyRefNormal.classList.remove('hidden');
+          dom.legendCauchyRefNormal.classList.add('flex');
+
+          dom.btnScaleSync.textContent = '標準表示（m ± 10）';
+          dom.btnScaleAuto.textContent = '中央付近を拡大（m ± 4）';
+        } else {
+          // Hide Cauchy Alert Banner
+          dom.cauchyAlertBanner.classList.add('hidden');
+
+          // Parameter 2: Standard Population Mean m
+          dom.labelMean.innerHTML = '2. 母平均 $m$';
+
+          // Parameter 3: Enable Variance controls
+          dom.varStandardControls.classList.remove('hidden');
+          dom.varCauchyBadge.classList.add('hidden');
+          dom.varCauchyBadge.classList.remove('flex');
+          dom.sliderVar.disabled = false;
+          dom.sliderVar.classList.remove('opacity-40', 'cursor-not-allowed');
+          dom.varRangeLabels.classList.remove('hidden');
+          dom.varCauchyNote.classList.add('hidden');
+
+          // Chart headers & legends
+          dom.chartSubtitle.textContent = '横軸（値のスケール）を揃えて比較することで、ばらつきの縮小が直感的にわかります';
+          dom.chart1Title.innerHTML = `【母集団の分布】 確率変数 $X$ （母平均 $m = ${state.m}$，母分散 $\\sigma^2 = ${state.variance}$）`;
+          dom.chart1CenterLegend.innerHTML = '母平均 $m$';
+
+          dom.legendNormalCurve.classList.remove('hidden');
+          dom.legendCauchyCurve.classList.add('hidden');
+          dom.legendCauchyCurve.classList.remove('flex');
+          dom.legendCauchyRefNormal.classList.add('hidden');
+          dom.legendCauchyRefNormal.classList.remove('flex');
+
+          dom.btnScaleSync.textContent = '横軸スケールを揃える（推奨）';
+          dom.btnScaleAuto.textContent = '標本平均を拡大表示';
+        }
+
+        renderDynamicMath([
+          dom.labelMean,
+          dom.varCauchyBadge,
+          dom.varCauchyNote,
+          dom.chart1Title,
+          dom.chart1CenterLegend,
+          dom.legendCauchyCurve,
+          dom.theoVar,
+          dom.theoSd
+        ]);
+      }
+
+      // --- Master UI Update ---
+      function updateAllUI(flashStats = false) {
+        dom.displaySigma.textContent = Math.sqrt(state.variance).toFixed(2);
+        dom.chart2N.textContent = state.n;
+        syncDistributionModeUI();
+
+        // Highlight active n preset button
+        dom.nPresetBtns.forEach((btn) => {
+          const btnN = parseInt(btn.dataset.n, 10);
+          if (btnN === state.n) {
+            btn.className = 'n-preset-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-sky-500 bg-sky-600 text-white transition';
+          } else {
+            btn.className = 'n-preset-btn px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition';
+          }
+        });
+
+        updateStatsDisplay(flashStats);
+        renderPopulationChart();
+        renderSampleMeanChart();
+      }
+
+      // --- Parameter Change Handlers (Reset samples when population/n changes) ---
+      function clearSamples() {
+        state.sampleMeans = [];
+        state.lastSample = null;
+        hideLastSampleBanner();
+      }
+
+      function setMean(val) {
+        const clamped = Math.max(-100, Math.min(100, Number(val) || 0));
+        state.m = clamped;
+        dom.inputMean.value = clamped;
+        dom.sliderMean.value = Math.max(-20, Math.min(40, clamped));
+        clearSamples();
+        updateAllUI();
+      }
+
+      function setVariance(val) {
+        const clamped = Math.max(0.1, Math.min(400, Number(val) || 1));
+        state.variance = clamped;
+        dom.inputVar.value = clamped;
+        dom.sliderVar.value = Math.max(1, Math.min(36, clamped));
+        clearSamples();
+        updateAllUI();
+      }
+
+      function setSampleSize(val) {
+        const clamped = Math.max(1, Math.min(500, Math.round(Number(val) || 1)));
+        state.n = clamped;
+        dom.inputN.value = clamped;
+        dom.sliderN.value = Math.max(1, Math.min(100, clamped));
+        clearSamples();
+        updateAllUI();
+      }
+
+      // --- Event Listeners ---
+      dom.distSelect.addEventListener('change', (e) => {
+        state.distType = e.target.value;
+        dom.distDesc.textContent = DISTRIBUTIONS[state.distType].desc;
+        clearSamples();
+        updateAllUI();
+      });
+
+      dom.inputMean.addEventListener('change', (e) => setMean(e.target.value));
+      dom.sliderMean.addEventListener('input', (e) => setMean(e.target.value));
+
+      dom.inputVar.addEventListener('change', (e) => setVariance(e.target.value));
+      dom.sliderVar.addEventListener('input', (e) => setVariance(e.target.value));
+
+      dom.inputN.addEventListener('change', (e) => setSampleSize(e.target.value));
+      dom.sliderN.addEventListener('input', (e) => setSampleSize(e.target.value));
+
+      dom.nPresetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setSampleSize(btn.dataset.n);
+        });
+      });
+
+      dom.btnDraw1.addEventListener('click', () => runSimulation(1));
+      dom.btnDraw100.addEventListener('click', () => runSimulation(100));
+      dom.btnDraw1000.addEventListener('click', () => runSimulation(1000));
+      dom.btnDraw10000.addEventListener('click', () => runSimulation(10000));
+
+      dom.btnClearSamples.addEventListener('click', () => {
+        clearSamples();
+        updateAllUI();
+      });
+
+      dom.btnDefaultReset.addEventListener('click', () => {
+        state.distType = 'uniform';
+        dom.distSelect.value = 'uniform';
+        dom.distDesc.textContent = DISTRIBUTIONS.uniform.desc;
+        state.m = 10;
+        state.variance = 9;
+        state.n = 5;
+        state.syncAxis = true;
+        dom.inputMean.value = 10;
+        dom.sliderMean.value = 10;
+        dom.inputVar.value = 9;
+        dom.sliderVar.value = 9;
+        dom.inputN.value = 5;
+        dom.sliderN.value = 5;
+        updateAxisToggleStyles();
+        clearSamples();
+        updateAllUI();
+      });
+
+      function updateAxisToggleStyles() {
+        if (state.syncAxis) {
+          dom.btnScaleSync.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-sky-700 shadow-sm transition';
+          dom.btnScaleAuto.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        } else {
+          dom.btnScaleAuto.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-sky-700 shadow-sm transition';
+          dom.btnScaleSync.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        }
+      }
+
+      dom.btnScaleSync.addEventListener('click', () => {
+        state.syncAxis = true;
+        updateAxisToggleStyles();
+        renderSampleMeanChart();
+      });
+
+      dom.btnScaleAuto.addEventListener('click', () => {
+        state.syncAxis = false;
+        updateAxisToggleStyles();
+        renderSampleMeanChart();
+      });
+
+      // Responsive canvas redraw on window resize
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          renderPopulationChart();
+          renderSampleMeanChart();
+        }, 60);
+      });
+
+      // Initial render on load
+      window.addEventListener('load', () => {
+        updateAllUI();
+      });
+    })();
+  </script>
+</body>
+</html>
